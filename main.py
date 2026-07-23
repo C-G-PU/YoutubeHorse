@@ -29,7 +29,7 @@ STR = {
         "title": "🐴 YouTube FastHorse",
         "subtitle": "Скачивай видео и плейлисты",
         "theme_label": "Тема:", "lang_label": "Язык:", "fmt_label": "Формат:",
-        "dns_label": "DNS:", "url_label": "Ссылка:",
+        "dns_label": "DNS:", "proxy_label": "Прокси:", "url_label": "Ссылка:",
         "url_ph": "Вставьте ссылку или перетащите сюда",
         "paste_btn": "📋 Вставить", "folder_label": "Папка:", "folder_btn": "📁 Выбрать",
         "qual_label": "Качество:", "dl_btn": "⬇  Скачать", "cancel_btn": "✕ Отмена",
@@ -65,7 +65,7 @@ STR = {
     "en": {
         "title": "🐴 YouTube FastHorse", "subtitle": "Download videos and playlists",
         "theme_label": "Theme:", "lang_label": "Language:", "fmt_label": "Format:",
-        "dns_label": "DNS:", "url_label": "URL:",
+        "dns_label": "DNS:", "proxy_label": "Proxy:", "url_label": "URL:",
         "url_ph": "Paste URL or drop a text file here",
         "paste_btn": "📋 Paste", "folder_label": "Folder:", "folder_btn": "📁 Browse",
         "qual_label": "Quality:", "dl_btn": "⬇  Download", "cancel_btn": "✕ Cancel",
@@ -163,6 +163,7 @@ class QueueItem(ctk.CTkFrame):
 
         self.idx = idx
         self.total = total
+        self.theme_name = theme_name
         self.status = "waiting"  # waiting | downloading | done | error | skipped
         self._skip_callback = skip_callback
 
@@ -206,7 +207,7 @@ class QueueItem(ctk.CTkFrame):
 
     def set_status(self, status, size_str=""):
         self.status = status
-        t = get_theme()
+        t = get_theme(self.theme_name)
         if status == "waiting":
             self.color_bar_color = t["q_bg_wait"]
             self.status_label.configure(text=f"[{self.idx}/{self.total}]", text_color=t["text_dim"])
@@ -359,26 +360,25 @@ class YouTubeDownloaderApp(ctk.CTk):
         self._total_bytes = 0
 
     def _setup_hotkeys(self):
-        self._hotkey_frame = tk.Frame(self, width=1, height=1)
-        self._hotkey_frame.pack()
-        self._hotkey_frame.lower()
-        def _bind_all(widget, seq, func):
-            widget.bind(seq, func, add=True)
-            for child in widget.winfo_children():
-                _bind_all(child, seq, func)
-        _bind_all(self, "<Control-v>", self._global_paste)
-        _bind_all(self, "<Control-V>", self._global_paste)
-        _bind_all(self, "<Control-c>", self._global_copy)
-        _bind_all(self, "<Control-C>", self._global_copy)
-        _bind_all(self, "<Control-a>", self._global_select_all)
-        _bind_all(self, "<Control-A>", self._global_select_all)
+        self.bind_all("<Control-v>", self._global_paste)
+        self.bind_all("<Control-V>", self._global_paste)
+        self.bind_all("<Control-c>", self._global_copy)
+        self.bind_all("<Control-C>", self._global_copy)
+        self.bind_all("<Control-a>", self._global_select_all)
+        self.bind_all("<Control-A>", self._global_select_all)
 
     def _get_focused_entry(self):
         f = self.focus_get()
-        while f:
-            if isinstance(f, (ctk.CTkEntry, tk.Entry)):
-                return f
-            f = f.master if hasattr(f, 'master') else None
+        w = f
+        while w is not None:
+            if isinstance(w, ctk.CTkEntry):
+                return w
+            try:
+                w = w.master
+            except Exception:
+                break
+        if isinstance(f, tk.Entry):
+            return f
         return None
 
     def _global_paste(self, event=None):
@@ -399,6 +399,7 @@ class YouTubeDownloaderApp(ctk.CTk):
                     entry.insert("insert", text)
         except Exception:
             pass
+        return "break"
 
     def _global_copy(self, event=None):
         entry = self._get_focused_entry()
@@ -534,8 +535,10 @@ class YouTubeDownloaderApp(ctk.CTk):
         folder_inner.pack(fill="x", padx=12, pady=4)
         ctk.CTkLabel(folder_inner, textvariable=self.folder_var, font=ctk.CTkFont(size=10),
                      text_color=t["text_dim"], anchor="w").pack(side="left", fill="x", expand=True, padx=(0, 10))
-        self._std_btn(folder_inner, S("folder_btn"), self._select_folder, w=100,
-                      fg=t.get("accent", "#3b8ed0"), hov=t.get("accent_hov", "#4ca3e0")).pack(side="right")
+        self.folder_button = self._std_btn(folder_inner, S("folder_btn"), self._select_folder, w=100,
+                                           fg=t.get("accent", "#3b8ed0"),
+                                           hov=t.get("accent_hov", "#4ca3e0"))
+        self.folder_button.pack(side="right")
 
         # Качество
         qual_box = ctk.CTkFrame(settings_scroll, fg_color=t["bg_card"], corner_radius=8)
@@ -785,37 +788,38 @@ class YouTubeDownloaderApp(ctk.CTk):
         self.after(0, lambda: self._log("⚠️ TCP не удалось соединиться"))
         return False
 
-    # ─── Принудительный перебор (30 сек, каждые 2 сек) ───
+    # ─── Принудительный перебор (бесконечно до Стоп) ───
     def _test_connection(self):
-        """Перебирает подключение 30 сек. Как только получится — начинает скачивание БЕЗ повторной проверки."""
-        self._log("🔄 Принудительный перебор (30 сек, каждые 2 сек)...")
-        self.test_btn.configure(state="disabled", text="⏳ Перебор...")
+        """Переключатель: первый клик — запускает бесконечный перебор, второй — останавливает."""
+        if getattr(self, '_force_running', False):
+            # Остановить перебор
+            self._force_running = False
+            self.test_btn.configure(state="disabled", text="⏳ Остановка...")
+            self._log("⏹ Принудительный перебор остановлен")
+            return
+        self._force_running = True
+        self._log("🔄 Принудительный перебор (каждые 2 сек, нажмите ещё раз для остановки)...")
+        self.test_btn.configure(text="⏹ Стоп")
         threading.Thread(target=self._force_connect_worker, daemon=True).start()
 
     def _force_connect_worker(self):
-        """Работает в фоне, перебирает каждые 2 сек."""
-        self._cancel_download = False
-        deadline = time.time() + 30
+        """Бесконечный перебор подключения до тех пор, пока не остановят или не соединится."""
         attempt = 0
-
-        while time.time() < deadline and not self._cancel_download:
+        while getattr(self, '_force_running', False):
             attempt += 1
             try:
                 socket.create_connection(("youtube.com", 80), timeout=2)
+                self._force_running = False
                 self.after(0, lambda: self._log("✅ Соединение установлено!"))
                 self.after(0, lambda: self._log("🚀 Начинаю скачивание..."))
                 self.after(0, lambda: self.test_btn.configure(state="normal", text="🔄 Принудительно"))
-                # Запускаем скачивание БЕЗ повторной проверки
                 self.after(0, lambda: self._start_download(skip_check=True))
                 return
             except Exception:
-                remaining = max(0, int(deadline - time.time()))
                 a = attempt
-                self.after(0, lambda r=remaining, a=a: self._log(f"  ⏳ Попытка {a}... ({r}с)"))
+                self.after(0, lambda a=a: self._log(f"  ⏳ Попытка {a}..."))
                 time.sleep(2)
-
-        self.after(0, lambda: self._log("❌ Не удалось подключиться за 30 секунд"))
-        self.after(0, lambda: self._log("💡 Попробуйте позже или используйте VPN"))
+        # Остановлено пользователем
         self.after(0, lambda: self.test_btn.configure(state="normal", text="🔄 Принудительно"))
 
     # ─── Очередь ───
@@ -875,7 +879,7 @@ class YouTubeDownloaderApp(ctk.CTk):
     def _set_queue_status(self, idx, status, size_str=""):
         """Обновляет статус элемента очереди."""
         if 0 <= idx < len(self._queue_items):
-            self.after(0, lambda: self._queue_items[idx].set_status(status, size_str))
+            self.after(0, lambda i=idx, s=status, z=size_str: self._queue_items[i].set_status(s, z))
 
     # ─── Запуск скачивания ───
     def _start_download(self, skip_check=False):
@@ -932,7 +936,7 @@ class YouTubeDownloaderApp(ctk.CTk):
 
                 proxy = self.proxy_var.get().strip()
                 info_opts = {
-                    'quiet': True, 'no_warnings': True, 'extract_flat': False,
+                    'quiet': True, 'no_warnings': True, 'extract_flat': 'in_playlist',
                     'skip_download': True, 'forceipv4': True, 'socket_timeout': 30,
                     'retries': 10, 'fragment_retries': 10, 'geo_bypass': True,
                     'windowsfilenames': True,

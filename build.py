@@ -30,7 +30,7 @@ def run_cmd(cmd, description):
     print(f"\n{'='*60}")
     print(f"  {description}")
     print(f"{'='*60}")
-    result = subprocess.run(cmd, shell=True, capture_output=False)
+    result = subprocess.run(cmd, cwd=BASE_DIR, capture_output=False)
     if result.returncode != 0:
         print(f"⚠ Команда завершилась с кодом {result.returncode}")
     return result.returncode == 0
@@ -41,7 +41,7 @@ def download_ffmpeg():
     print("\n[1/4] Скачивание FFmpeg...")
 
     if os.path.isfile(os.path.join(FFMPEG_DIR, "ffmpeg.exe")):
-        print("  ✓ FFmpeg уже найден")
+        print("  [OK] FFmpeg уже найден")
         return True
 
     os.makedirs(FFMPEG_DIR, exist_ok=True)
@@ -78,16 +78,16 @@ def download_ffmpeg():
             os.remove(zip_path)
 
             if os.path.isfile(os.path.join(FFMPEG_DIR, "ffmpeg.exe")):
-                print("  ✓ FFmpeg успешно скачан")
+                print("  [OK] FFmpeg успешно скачан")
                 return True
             else:
-                print("  ⚠ ffmpeg.exe не найден в архиве")
+                print("  [WARN] ffmpeg.exe не найден в архиве")
 
         except Exception as e:
-            print(f"  ⚠ Ошибка загрузки: {e}")
+            print(f"  [WARN] Ошибка загрузки: {e}")
             continue
 
-    print("  ✗ Не удалось скачать FFmpeg. Скачайте вручную с https://www.gyan.dev/ffmpeg/builds/")
+    print("  [ERROR] Не удалось скачать FFmpeg. Скачайте вручную с https://www.gyan.dev/ffmpeg/builds/")
     print("  Положите ffmpeg.exe в папку ffmpeg_bin/")
     return False
 
@@ -99,9 +99,10 @@ def install_deps():
     deps = [
         "customtkinter",
         "yt-dlp",
+        "Pillow",
         "pyinstaller",
     ]
-    cmd = f"{sys.executable} -m pip install --upgrade {' '.join(deps)}"
+    cmd = [sys.executable, "-m", "pip", "install", "--upgrade", *deps]
     return run_cmd(cmd, "Установка pip зависимостей")
 
 
@@ -163,7 +164,6 @@ a = Analysis(
         'yt_dlp.downloader',
         'yt_dlp.downloader.common',
         'yt_dlp.downloader.http',
-        'yt_dlp.downloader.frag',
         'yt_dlp.downloader.dash',
         'yt_dlp.downloader.hls',
         'yt_dlp.downloader.external',
@@ -176,24 +176,15 @@ a = Analysis(
         'yt_dlp.networking._urllib',
         'yt_dlp.networking._requests',
         'yt_dlp.networking._curlcffi',
-        'yt_dlp.networking._impersonate',
         'yt_dlp.jsinterp',
         'yt_dlp.socks',
-        'yt_dlp.subtitles',
         'yt_dlp.version',
         'Cryptodome',
-        'Cryptodome.Cipher',
-        'Cryptodome.PublicKey',
         'mutagen',
-        'mutagen.mp3',
         'brotli',
         'certifi',
         'websockets',
-        'websockets.asyncio',
-        'pyaudio',
-        'secretstorage',
         'curl_cffi',
-        'curl_cffi.requests',
     ],
     hookspath=[],
     hooksconfig={{}},
@@ -244,7 +235,7 @@ coll = COLLECT(
     with open(spec_file, 'w', encoding='utf-8') as f:
         f.write(spec_content)
 
-    cmd = f'{sys.executable} -m PyInstaller --clean --noconfirm "{spec_file}"'
+    cmd = [sys.executable, "-m", "PyInstaller", "--clean", "--noconfirm", spec_file]
     success = run_cmd(cmd, "Запуск PyInstaller")
 
     # Удалить spec файл
@@ -257,30 +248,36 @@ coll = COLLECT(
 def main():
     """Основной процесс сборки."""
     print("\n" + "=" * 60)
-    print("  🐴 YouTube Downloader — Сборка")
+    print("  YouTube Downloader - Сборка")
     print("=" * 60)
 
     # 1. Скачать FFmpeg
-    download_ffmpeg()
+    if not download_ffmpeg():
+        return 1
 
     # 2. Установить зависимости
-    install_deps()
+    if not install_deps():
+        return 1
 
     # 3. Собрать exe
-    build_exe()
+    if not build_exe():
+        return 1
 
     # 4. Результат
     print("\n" + "=" * 60)
     exe_path = os.path.join(DIST_DIR, "YouTubeFastHorse", "YouTubeFastHorse.exe")
     if os.path.isfile(exe_path):
-        print(f"  ✓ Готово! .exe файл:")
+        print("  [OK] Готово! .exe файл:")
         print(f"    {exe_path}")
         print("=" * 60)
     else:
-        print("  ⚠ Сборка завершена, но .exe не найден.")
+        print("  [WARN] Сборка завершена, но .exe не найден.")
         print(f"  Проверьте папку: {DIST_DIR}")
         print("=" * 60)
+        return 1
+
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
