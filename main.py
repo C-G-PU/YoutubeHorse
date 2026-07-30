@@ -49,6 +49,10 @@ STR = {
         "gpu_label": "Ускорение:",
         "gpu_options": ["Нет (CPU)", "NVIDIA (NVENC)", "AMD (AMF)", "Intel (QSV)"],
         "gpu_keys": ["cpu", "nvenc", "amf", "qsv"],
+        "cookies_label": "Cookies:",
+        "cookies_options": ["None", "chrome", "firefox", "edge", "opera", "vivaldi", "brave"],
+        "cookies_label": "Куки:",
+        "cookies_options": ["Нет", "chrome", "firefox", "edge", "opera", "vivaldi", "brave"],
         "size_info": "📦 {size}", "total_size": "📦 Общий: {size}",
         "queue_title": "📋 Очередь ({count})",
         "status_waiting": "⏳ Ожидание",
@@ -192,15 +196,15 @@ class QueueItem(ctk.CTkFrame):
         self.status_label.pack(anchor="w", pady=(2, 0))
 
         # Кнопка пропуска
-        self.skip_btn = ctk.CTkButton(main, text="✕", command=self._do_skip,
-                                       width=28, height=28, corner_radius=4,
+        self.skip_btn = ctk.CTkButton(main, text="⏭", command=self._do_skip,
+                                       width=36, height=36, corner_radius=6,
                                        fg_color=t.get("accent", "#3b8ed0"),
                                        hover_color="#b91c1c",
-                                       text_color="#fff", font=ctk.CTkFont(size=12))
+                                       text_color="#fff", font=ctk.CTkFont(size=16, weight="bold"))
         self.skip_btn.pack(side="right", padx=(0, 4))
 
     def _do_skip(self):
-        if self._skip_callback and self.status in ("waiting", "error"):
+        if self._skip_callback and self.status in ("waiting", "error", "downloading"):
             self.status = "skipped"
             self.set_status("skipped")
             self._skip_callback(self.idx)
@@ -217,7 +221,7 @@ class QueueItem(ctk.CTkFrame):
         elif status == "downloading":
             self.status_label.configure(text=f"[{self.idx}/{self.total}] ⬇️", text_color=t["q_bg_dl"])
             self.configure(fg_color=t["q_bg_dl"][:7] + "20")
-            self.skip_btn.configure(state="disabled")
+            self.skip_btn.configure(state="normal", fg_color="#eab308", hover_color="#ca8a04")
         elif status == "done":
             txt = f"[{self.idx}/{self.total}] ✅ {size_str}" if size_str else f"[{self.idx}/{self.total}] ✅"
             self.status_label.configure(text=txt, text_color=t["q_bg_done"])
@@ -314,8 +318,77 @@ class YouTubeDownloaderApp(ctk.CTk):
         self._queue_items = []  # Список QueueItem виджетов
         self._configure_window()
         self._create_variables()
+        self._load_settings()
         self._create_ui()
         self._setup_hotkeys()
+        self._trace_variables()
+
+    def _trace_variables(self):
+        def _save(*args):
+            self._save_settings()
+        self.theme_var.trace_add('write', _save)
+        self.lang_var.trace_add('write', _save)
+        self.format_var.trace_add('write', _save)
+        self.folder_var.trace_add('write', _save)
+        self.quality_var.trace_add('write', _save)
+        self.gpu_var.trace_add('write', _save)
+        self.cookies_var.trace_add('write', _save)
+        self.proxy_var.trace_add('write', _save)
+
+    def _get_settings_path(self):
+        import os
+        return os.path.join(os.path.expanduser("~"), ".yt_fasthorse_config.json")
+
+    def _save_settings(self):
+        try:
+            settings = {
+                "theme": self.theme_var.get(),
+                "lang": self.lang_var.get(),
+                "format": self.format_var.get(),
+                "folder": self.folder_var.get(),
+                "quality": self.quality_var.get(),
+                "gpu": self.gpu_var.get(),
+                "cookies": self.cookies_var.get(),
+                "proxy": self.proxy_var.get()
+            }
+            with open(self._get_settings_path(), "w", encoding="utf-8") as f:
+                json.dump(settings, f, ensure_ascii=False, indent=4)
+        except Exception as e:
+            print(f"Error saving settings: {e}")
+
+    def _load_settings(self):
+        try:
+            path = self._get_settings_path()
+            import os
+            import json
+            if os.path.exists(path):
+                with open(path, "r", encoding="utf-8") as f:
+                    settings = json.load(f)
+
+                if "theme" in settings:
+                    self._theme_name = settings["theme"]
+
+                if "lang" in settings:
+                    LANG["code"] = "en" if settings["lang"] == "English" else "ru"
+                    self.lang_var = ctk.StringVar(value=settings["lang"])
+                else:
+                    self.lang_var = ctk.StringVar(value="Русский" if LANG["code"] == "ru" else "English")
+
+                self.theme_var = ctk.StringVar(value=self._theme_name)
+
+                if "format" in settings: self.format_var.set(settings["format"])
+                if "folder" in settings and os.path.isdir(settings["folder"]): self.folder_var.set(settings["folder"])
+                if "quality" in settings: self.quality_var.set(settings["quality"])
+                if "gpu" in settings: self.gpu_var.set(settings["gpu"])
+                if "cookies" in settings: self.cookies_var.set(settings["cookies"])
+                if "proxy" in settings: self.proxy_var.set(settings["proxy"])
+            else:
+                self.theme_var = ctk.StringVar(value=self._theme_name)
+                self.lang_var = ctk.StringVar(value="Русский" if LANG["code"] == "ru" else "English")
+        except Exception as e:
+            print(f"Error loading settings: {e}")
+            self.theme_var = ctk.StringVar(value=self._theme_name)
+            self.lang_var = ctk.StringVar(value="Русский" if LANG["code"] == "ru" else "English")
 
     def _configure_window(self):
         self.title(S("title"))
@@ -355,8 +428,10 @@ class YouTubeDownloaderApp(ctk.CTk):
         self.quality_var = ctk.StringVar(value="Best (max resolution)")
         self.format_var = ctk.StringVar(value="mp4")
         self.gpu_var = ctk.StringVar(value="Нет (CPU)")
+        self.cookies_var = ctk.StringVar(value="Нет")
         self.proxy_var = ctk.StringVar(value="")
         self.is_downloading = False
+        self._is_paused = False
         self._total_bytes = 0
 
     def _setup_hotkeys(self):
@@ -469,7 +544,6 @@ class YouTubeDownloaderApp(ctk.CTk):
 
         ctk.CTkLabel(row1, text=S("theme_label"), font=ctk.CTkFont(size=12),
                      text_color=t["text_dim"]).pack(side="left", padx=(10, 4))
-        self.theme_var = ctk.StringVar(value=self._theme_name)
         self.theme_cb = self._styled_cb(row1, values=["Тёмная", "Светлая", "Фиолетовая", "Розовая", "Зелёная", "Красная"],
                                         variable=self.theme_var, state="readonly", width=115, height=28,
                                         font=ctk.CTkFont(size=11), command=self._on_theme_change)
@@ -478,7 +552,6 @@ class YouTubeDownloaderApp(ctk.CTk):
         ctk.CTkLabel(row1, text="│", font=ctk.CTkFont(size=14), text_color=t["text_dim"]).pack(side="left", padx=2)
         ctk.CTkLabel(row1, text=S("lang_label"), font=ctk.CTkFont(size=12),
                      text_color=t["text_dim"]).pack(side="left", padx=(6, 4))
-        self.lang_var = ctk.StringVar(value="Русский" if LANG["code"] == "ru" else "English")
         self.lang_cb = self._styled_cb(row1, values=["English", "Русский"],
                                        variable=self.lang_var, state="readonly", width=85, height=28,
                                        font=ctk.CTkFont(size=11), command=self._on_lang_change)
@@ -492,22 +565,29 @@ class YouTubeDownloaderApp(ctk.CTk):
                                          font=ctk.CTkFont(size=11))
         self.format_cb.pack(side="left", padx=(0, 8))
 
-        # Ряд 2: GPU · Прокси
+        # Ряд 2: GPU · Cookies · Прокси
         row2 = ctk.CTkFrame(top_bar, fg_color="transparent")
         row2.pack(fill="x", pady=(2, 4))
 
         ctk.CTkLabel(row2, text=S("gpu_label"), font=ctk.CTkFont(size=11),
                      text_color=t["text_dim"]).pack(side="left", padx=(10, 3))
         self.gpu_cb = self._styled_cb(row2, values=S("gpu_options"),
-                                       variable=self.gpu_var, state="readonly", width=120, height=28,
+                                       variable=self.gpu_var, state="readonly", width=105, height=28,
                                        font=ctk.CTkFont(size=10))
-        self.gpu_cb.pack(side="left", padx=(0, 8))
+        self.gpu_cb.pack(side="left", padx=(0, 4))
+
+        ctk.CTkLabel(row2, text=S("cookies_label"), font=ctk.CTkFont(size=11),
+                     text_color=t["text_dim"]).pack(side="left", padx=(4, 3))
+        self.cookies_cb = self._styled_cb(row2, values=S("cookies_options"),
+                                       variable=self.cookies_var, state="readonly", width=85, height=28,
+                                       font=ctk.CTkFont(size=10))
+        self.cookies_cb.pack(side="left", padx=(0, 4))
 
         ctk.CTkLabel(row2, text=S("proxy_label"), font=ctk.CTkFont(size=11),
                      text_color=t["text_dim"]).pack(side="left", padx=(0, 3))
         self.proxy_entry = ctk.CTkEntry(row2, textvariable=self.proxy_var,
-                                         placeholder_text="http://127.0.0.1:8080",
-                                         width=170, height=28, font=ctk.CTkFont(size=10),
+                                         placeholder_text="127.0.0.1:8080",
+                                         width=115, height=28, font=ctk.CTkFont(size=10),
                                          fg_color=t["bg_input"], border_color=t["border"],
                                          border_width=1, corner_radius=6)
         self.proxy_entry.pack(side="left", padx=(0, 8))
@@ -671,6 +751,7 @@ class YouTubeDownloaderApp(ctk.CTk):
     def _cancel_dl(self):
         if messagebox.askyesno(S("cancel_title"), S("cancel_msg"), icon="warning"):
             self._cancel_download = True
+            self._is_paused = False
 
     def _on_theme_change(self, value):
         self._switch_theme(value)
@@ -692,6 +773,8 @@ class YouTubeDownloaderApp(ctk.CTk):
             self.dns_cb.set(self.dns_var.get())
         if hasattr(self, 'gpu_cb'):
             self.gpu_cb.set(self.gpu_var.get())
+        if hasattr(self, 'cookies_cb'):
+            self.cookies_cb.set(self.cookies_var.get())
         if hasattr(self, 'qual_cb'):
             self.qual_cb.set(self.quality_var.get())
 
@@ -716,6 +799,8 @@ class YouTubeDownloaderApp(ctk.CTk):
             self.dns_cb.set(self.dns_var.get())
         if hasattr(self, 'gpu_cb'):
             self.gpu_cb.set(self.gpu_var.get())
+        if hasattr(self, 'cookies_cb'):
+            self.cookies_cb.set(self.cookies_var.get())
         if hasattr(self, 'qual_cb'):
             self.qual_cb.set(self.quality_var.get())
 
@@ -748,6 +833,7 @@ class YouTubeDownloaderApp(ctk.CTk):
     def _set_dl_state(self, downloading):
         self.is_downloading = downloading
         self._cancel_download = False
+        self._is_paused = False
         if downloading:
             self.download_button.configure(state="disabled")
             self.cancel_button.configure(state="normal")
@@ -791,36 +877,26 @@ class YouTubeDownloaderApp(ctk.CTk):
     # ─── Принудительный перебор (бесконечно до Стоп) ───
     def _test_connection(self):
         """Переключатель: первый клик — запускает бесконечный перебор, второй — останавливает."""
+        if self.is_downloading:
+            self._cancel_download = True
+            self._is_paused = True
+            self._force_running = False
+            self.test_btn.configure(state="disabled", text="⏳ Остановка...")
+            self._log("⏹ Загрузка останавливается (пауза)...")
+            return
+
         if getattr(self, '_force_running', False):
-            # Остановить перебор
             self._force_running = False
             self.test_btn.configure(state="disabled", text="⏳ Остановка...")
             self._log("⏹ Принудительный перебор остановлен")
             return
+
         self._force_running = True
-        self._log("🔄 Принудительный перебор (каждые 2 сек, нажмите ещё раз для остановки)...")
-        self.test_btn.configure(text="⏹ Стоп")
-        threading.Thread(target=self._force_connect_worker, daemon=True).start()
+        self.test_btn.configure(text="⏸ Пауза")
+        self._start_download(skip_check=True)
 
     def _force_connect_worker(self):
-        """Бесконечный перебор подключения до тех пор, пока не остановят или не соединится."""
-        attempt = 0
-        while getattr(self, '_force_running', False):
-            attempt += 1
-            try:
-                socket.create_connection(("youtube.com", 80), timeout=2)
-                self._force_running = False
-                self.after(0, lambda: self._log("✅ Соединение установлено!"))
-                self.after(0, lambda: self._log("🚀 Начинаю скачивание..."))
-                self.after(0, lambda: self.test_btn.configure(state="normal", text="🔄 Принудительно"))
-                self.after(0, lambda: self._start_download(skip_check=True))
-                return
-            except Exception:
-                a = attempt
-                self.after(0, lambda a=a: self._log(f"  ⏳ Попытка {a}..."))
-                time.sleep(2)
-        # Остановлено пользователем
-        self.after(0, lambda: self.test_btn.configure(state="normal", text="🔄 Принудительно"))
+        pass
 
     # ─── Очередь ───
     def _build_queue_ui(self, entries, is_playlist):
@@ -841,6 +917,9 @@ class YouTubeDownloaderApp(ctk.CTk):
         for idx, entry in enumerate(entries, 1):
             title = entry.get('title', f"Видео {idx}")
             thumb_url = entry.get('thumbnail', '')
+            if not thumb_url and entry.get('thumbnails'):
+                thumb_url = entry['thumbnails'][-1].get('url', '')
+
             qi = QueueItem(self.queue_scroll, idx, total, title, self._theme_name, thumb_url,
                           skip_callback=self._on_video_skip)
             qi.pack(fill="x", padx=4, pady=2)
@@ -851,7 +930,7 @@ class YouTubeDownloaderApp(ctk.CTk):
             if thumb_url:
                 def _load_thumb(qi_w=qi, url=thumb_url):
                     try:
-                        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+                        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'})
                         with urllib.request.urlopen(req, timeout=5) as resp:
                             img_data = resp.read()
                         img = Image.open(__import__('io').BytesIO(img_data))
@@ -922,6 +1001,7 @@ class YouTubeDownloaderApp(ctk.CTk):
 
     def _download(self, url, save_folder):
         self._cancel_download = False
+        self._is_paused = False
         max_retries = 10
         retry_count = 0
         
@@ -947,6 +1027,9 @@ class YouTubeDownloaderApp(ctk.CTk):
                 }
                 if proxy:
                     info_opts['proxy'] = proxy
+                cookies_browser = self.cookies_var.get().lower()
+                if cookies_browser not in ("none", "нет"):
+                    info_opts['cookiesfrombrowser'] = (cookies_browser, )
 
                 with yt_dlp.YoutubeDL(info_opts) as iydl:
                     info = iydl.extract_info(url, download=False)
@@ -1024,7 +1107,18 @@ class YouTubeDownloaderApp(ctk.CTk):
                         # Создаем Event для отслеживания завершения загрузки
                         download_complete_event = threading.Event()
 
-                        for attempt_idx, attempt_fn in enumerate(attempts):
+                        if getattr(self, '_force_running', False):
+                            def infinite_attempts():
+                                for fn in attempts:
+                                    yield fn
+                                while True:
+                                    time.sleep(1)
+                                    yield attempts[-1]
+                            attempt_iter = enumerate(infinite_attempts())
+                        else:
+                            attempt_iter = enumerate(attempts)
+
+                        for attempt_idx, attempt_fn in attempt_iter:
                             if self._cancel_download:
                                 break
                             if downloaded:
@@ -1073,7 +1167,14 @@ class YouTubeDownloaderApp(ctk.CTk):
                             except Exception as e:
                                 download_complete_event.set()  # Отмечаем завершение даже при ошибке
                                 err_msg = str(e)[:150]
-                                if attempt_idx < len(attempts) - 1:
+                                if "Cancelled by user" in err_msg:
+                                    raise e
+                                elif "Skipped by user" in err_msg:
+                                    downloaded = True
+                                    self._set_queue_status(idx - 1, "skipped")
+                                    break
+
+                                if attempt_idx < len(attempts) - 1 or getattr(self, '_force_running', False):
                                     self.after(0, lambda e=err_msg: self._log(f"  ⚠️ {e}"))
                                 else:
                                     self.after(0, lambda e=err_msg: self._log(f"  ❌ {e}"))
@@ -1094,6 +1195,10 @@ class YouTubeDownloaderApp(ctk.CTk):
                                 self.after(0, lambda n=idx: self._log(f"  ✅ Завершено {n}"))
 
                     # Итог
+                    if getattr(self, '_force_running', False):
+                        self.after(0, lambda: self.test_btn.configure(state="normal", text="🔄 Принудительно"))
+                        self._force_running = False
+
                     if not self._cancel_download:
                         total_sz = self._fmt_size(self._total_bytes)
                         self.after(0, lambda: self._log("=" * 50))
@@ -1103,7 +1208,12 @@ class YouTubeDownloaderApp(ctk.CTk):
                         self.after(0, lambda: self.circular_progress.set_progress(total, total))
                         self.after(0, lambda: messagebox.showinfo(S("info_title"), S("dl_done_msg")))
                     else:
-                        self.after(0, lambda: self._log("Отменено"))
+                        if self._is_paused:
+                            self.after(0, lambda: self._log("Пауза (сохраняем частичные файлы)"))
+                        else:
+                            self.after(0, lambda: self._log("Отменено"))
+                            if 'save_folder' in locals() and 'files_before' in locals() and 'exts_pl' in locals():
+                                self._cleanup_incomplete_files(save_folder, files_before, exts_pl)
                     self.after(0, lambda: self._set_dl_state(False))
                     return  # Успешно завершили
 
@@ -1126,15 +1236,29 @@ class YouTubeDownloaderApp(ctk.CTk):
                 self.after(0, lambda: self._log("=" * 50))
                 self.after(0, lambda: self._log(S("dl_process")))
 
-                try:
-                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                        ydl.download([url])
-                except Exception:
-                    self.after(0, lambda: self._log("  🔄 Пробуем совместимый формат..."))
-                    ydl_opts = self._build_opts_single(quality, save_folder, fallback=True)
-                    ydl_opts['progress_hooks'] = [self._make_phook_single(1, 1)]
-                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                        ydl.download([url])
+                if getattr(self, '_force_running', False):
+                    while not self._cancel_download:
+                        try:
+                            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                                ydl.download([url])
+                            break
+                        except Exception as e:
+                            if "Cancelled by user" in str(e):
+                                raise e
+                            self.after(0, lambda e=e: self._log(f"  ⚠️ {str(e)[:150]}"))
+                            time.sleep(1)
+                else:
+                    try:
+                        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                            ydl.download([url])
+                    except Exception as e:
+                        if "Cancelled by user" in str(e):
+                            raise e
+                        self.after(0, lambda: self._log("  🔄 Пробуем совместимый формат..."))
+                        ydl_opts = self._build_opts_single(quality, save_folder, fallback=True)
+                        ydl_opts['progress_hooks'] = [self._make_phook_single(1, 1)]
+                        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                            ydl.download([url])
 
                 time.sleep(1)
                 new_file = self._find_new_file(save_folder, files_before, exts_pl)
@@ -1150,10 +1274,16 @@ class YouTubeDownloaderApp(ctk.CTk):
                     self.after(0, lambda: self._log("❌ Файл не найден после скачивания"))
                     self.after(0, lambda: self._update_progress(0, S("error_label")))
 
+                if getattr(self, '_force_running', False):
+                    self.after(0, lambda: self.test_btn.configure(state="normal", text="🔄 Принудительно"))
+                    self._force_running = False
                 self.after(0, lambda: self._set_dl_state(False))
                 return  # Успешно завершили
 
             except Exception as e:
+                if getattr(self, '_force_running', False):
+                    self.after(0, lambda: self.test_btn.configure(state="normal", text="🔄 Принудительно"))
+                    self._force_running = False
                 err_str = str(e)
                 # Проверяем это ошибка getaddrinfo (сетевая)
                 if 'getaddrinfo' in err_str or '11001' in err_str:
@@ -1177,8 +1307,13 @@ class YouTubeDownloaderApp(ctk.CTk):
                 else:
                     # Другая ошибка - не повторяем
                     self._last_error = err_str
-                    if err_str == "Cancelled by user":
-                        self.after(0, lambda: self._log("Отменено"))
+                    if "Cancelled by user" in err_str:
+                        if getattr(self, '_is_paused', False):
+                            self.after(0, lambda: self._log("Пауза (сохраняем частичные файлы)"))
+                        else:
+                            self.after(0, lambda: self._log("Отменено"))
+                            if 'save_folder' in locals() and 'files_before' in locals() and 'exts_pl' in locals():
+                                self._cleanup_incomplete_files(save_folder, files_before, exts_pl)
                         self.after(0, lambda: self._update_progress(0, S("cancel_title")))
                     else:
                         em = S("err") + err_str
@@ -1201,11 +1336,28 @@ class YouTubeDownloaderApp(ctk.CTk):
             pass
         return None
 
+    def _cleanup_incomplete_files(self, save_folder, files_before, exts):
+        try:
+            for f in os.listdir(save_folder):
+                f_lower = f.lower()
+                if f not in files_before and (f_lower.endswith(exts) or f_lower.endswith('.part') or f_lower.endswith('.ytdl')):
+                    fp = os.path.join(save_folder, f)
+                    try:
+                        os.remove(fp)
+                        self.after(0, lambda fn=f: self._log(f"🗑️ Удален недокачанный файл: {fn}"))
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
     def _try_download_one(self, quality, save_folder, proxy, fallback):
         """Создаёт опции для одной попытки скачивания."""
         opts = self._build_opts_single(quality, save_folder, fallback)
         if proxy:
             opts['proxy'] = proxy
+        cookies_browser = self.cookies_var.get().lower()
+        if cookies_browser not in ("none", "нет"):
+            opts['cookiesfrombrowser'] = (cookies_browser, )
         return opts
 
     def _try_download_best(self, save_folder, proxy):
@@ -1219,6 +1371,9 @@ class YouTubeDownloaderApp(ctk.CTk):
         }
         if proxy:
             opts['proxy'] = proxy
+        cookies_browser = self.cookies_var.get().lower()
+        if cookies_browser not in ("none", "нет"):
+            opts['cookiesfrombrowser'] = (cookies_browser, )
         return opts
 
     def _try_download_simple(self, save_folder, proxy):
@@ -1233,6 +1388,9 @@ class YouTubeDownloaderApp(ctk.CTk):
         }
         if proxy:
             opts['proxy'] = proxy
+        cookies_browser = self.cookies_var.get().lower()
+        if cookies_browser not in ("none", "нет"):
+            opts['cookiesfrombrowser'] = (cookies_browser, )
         return opts
 
     def _build_opts_single(self, quality, save_folder, fallback=False):
@@ -1251,6 +1409,11 @@ class YouTubeDownloaderApp(ctk.CTk):
             'socket_timeout': 30,
             'windowsfilenames': True,
         }
+
+
+        cookies_browser = self.cookies_var.get().lower()
+        if cookies_browser not in ("none", "нет"):
+            opts['cookiesfrombrowser'] = (cookies_browser, )
 
         gpu_args = {
             "nvenc": ["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "hq"],
@@ -1320,6 +1483,8 @@ class YouTubeDownloaderApp(ctk.CTk):
         def phook(d):
             if self._cancel_download:
                 raise Exception("Cancelled by user")
+            if hasattr(self, '_skip_flags') and self._skip_flags.get(idx, False):
+                raise Exception("Skipped by user")
             if d['status'] == 'downloading':
                 dl = d.get('downloaded_bytes', 0)
                 tb = d.get('total_bytes') or d.get('total_bytes_estimate', 0)
@@ -1338,6 +1503,8 @@ class YouTubeDownloaderApp(ctk.CTk):
         def phook(d):
             if self._cancel_download:
                 raise Exception("Cancelled by user")
+            if hasattr(self, '_skip_flags') and self._skip_flags.get(idx, False):
+                raise Exception("Skipped by user")
             if d['status'] == 'downloading':
                 dl = d.get('downloaded_bytes', 0)
                 tb = d.get('total_bytes') or d.get('total_bytes_estimate', 0)
@@ -1359,6 +1526,8 @@ class YouTubeDownloaderApp(ctk.CTk):
         def phook(d):
             if self._cancel_download:
                 raise Exception("Cancelled by user")
+            if hasattr(self, '_skip_flags') and self._skip_flags.get(idx, False):
+                raise Exception("Skipped by user")
             if d['status'] == 'downloading':
                 dl = d.get('downloaded_bytes', 0)
                 tb = d.get('total_bytes') or d.get('total_bytes_estimate', 0)
