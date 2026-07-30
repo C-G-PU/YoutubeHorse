@@ -49,10 +49,8 @@ STR = {
         "gpu_label": "Ускорение:",
         "gpu_options": ["Нет (CPU)", "NVIDIA (NVENC)", "AMD (AMF)", "Intel (QSV)"],
         "gpu_keys": ["cpu", "nvenc", "amf", "qsv"],
-        "cookies_label": "Cookies:",
-        "cookies_options": ["None", "chrome", "firefox", "edge", "opera", "vivaldi", "brave"],
         "cookies_label": "Куки:",
-        "cookies_options": ["Нет", "chrome", "firefox", "edge", "opera", "vivaldi", "brave"],
+        "cookies_options": ["Файл...", "Нет", "chrome", "firefox", "edge", "opera", "operagx", "yandex", "vivaldi", "brave", "librewolf", "safari", "samsung"],
         "size_info": "📦 {size}", "total_size": "📦 Общий: {size}",
         "queue_title": "📋 Очередь ({count})",
         "status_waiting": "⏳ Ожидание",
@@ -89,6 +87,8 @@ STR = {
         "gpu_label": "Acceleration:",
         "gpu_options": ["None (CPU)", "NVIDIA (NVENC)", "AMD (AMF)", "Intel (QSV)"],
         "gpu_keys": ["cpu", "nvenc", "amf", "qsv"],
+        "cookies_label": "Cookies:",
+        "cookies_options": ["File...", "None", "chrome", "firefox", "edge", "opera", "operagx", "yandex", "vivaldi", "brave", "librewolf", "safari", "samsung"],
         "size_info": "📦 {size}", "total_size": "📦 Total: {size}",
         "queue_title": "📋 Queue ({count})",
         "status_waiting": "⏳ Waiting",
@@ -578,9 +578,15 @@ class YouTubeDownloaderApp(ctk.CTk):
 
         ctk.CTkLabel(row2, text=S("cookies_label"), font=ctk.CTkFont(size=11),
                      text_color=t["text_dim"]).pack(side="left", padx=(4, 3))
-        self.cookies_cb = self._styled_cb(row2, values=S("cookies_options"),
-                                       variable=self.cookies_var, state="readonly", width=85, height=28,
-                                       font=ctk.CTkFont(size=10))
+        cookies_values = S("cookies_options").copy()
+        current_cookies = self.cookies_var.get()
+        if current_cookies.startswith("Файл: ") or current_cookies.startswith("File: "):
+            if current_cookies not in cookies_values:
+                cookies_values.insert(1, current_cookies)
+
+        self.cookies_cb = self._styled_cb(row2, values=cookies_values,
+                                       variable=self.cookies_var, state="readonly", width=120, height=28,
+                                       font=ctk.CTkFont(size=10), command=self._on_cookies_change)
         self.cookies_cb.pack(side="left", padx=(0, 4))
 
         ctk.CTkLabel(row2, text=S("proxy_label"), font=ctk.CTkFont(size=11),
@@ -738,6 +744,24 @@ class YouTubeDownloaderApp(ctk.CTk):
         kwargs.setdefault("border_width", 1)
         kwargs.setdefault("corner_radius", 6)
         return ctk.CTkComboBox(parent, **kwargs)
+
+    def _on_cookies_change(self, value):
+        if value in ("Файл...", "File..."):
+            filetypes = (("Text files", "*.txt"), ("All files", "*.*"))
+            file_path = filedialog.askopenfilename(title="Select cookies.txt", filetypes=filetypes)
+            if file_path:
+                prefix = "Файл: " if LANG["code"] == "ru" else "File: "
+                new_val = f"{prefix}{file_path}"
+
+                # Update options to include the file
+                current_values = list(self.cookies_cb.cget("values"))
+                # Remove any existing file entry
+                current_values = [v for v in current_values if not (v.startswith("Файл: ") or v.startswith("File: "))]
+                current_values.insert(1, new_val)
+                self.cookies_cb.configure(values=current_values)
+                self.cookies_var.set(new_val)
+            else:
+                self.cookies_var.set("Нет" if LANG["code"] == "ru" else "None")
 
     def _copy_log(self):
         self.log_text.configure(state="normal")
@@ -1027,9 +1051,11 @@ class YouTubeDownloaderApp(ctk.CTk):
                 }
                 if proxy:
                     info_opts['proxy'] = proxy
-                cookies_browser = self.cookies_var.get().lower()
-                if cookies_browser not in ("none", "нет"):
-                    info_opts['cookiesfrombrowser'] = (cookies_browser, )
+                cookies_val = self.cookies_var.get()
+                if cookies_val.startswith("Файл: ") or cookies_val.startswith("File: "):
+                    info_opts['cookiefile'] = cookies_val.split(":", 1)[1].strip()
+                elif cookies_val.lower() not in ("none", "нет", "file...", "файл..."):
+                    info_opts['cookiesfrombrowser'] = (cookies_val.lower(), )
 
                 with yt_dlp.YoutubeDL(info_opts) as iydl:
                     info = iydl.extract_info(url, download=False)
@@ -1355,9 +1381,11 @@ class YouTubeDownloaderApp(ctk.CTk):
         opts = self._build_opts_single(quality, save_folder, fallback)
         if proxy:
             opts['proxy'] = proxy
-        cookies_browser = self.cookies_var.get().lower()
-        if cookies_browser not in ("none", "нет"):
-            opts['cookiesfrombrowser'] = (cookies_browser, )
+        cookies_val = self.cookies_var.get()
+        if cookies_val.startswith("Файл: ") or cookies_val.startswith("File: "):
+            opts['cookiefile'] = cookies_val.split(":", 1)[1].strip()
+        elif cookies_val.lower() not in ("none", "нет", "file...", "файл..."):
+            opts['cookiesfrombrowser'] = (cookies_val.lower(), )
         return opts
 
     def _try_download_best(self, save_folder, proxy):
@@ -1371,9 +1399,11 @@ class YouTubeDownloaderApp(ctk.CTk):
         }
         if proxy:
             opts['proxy'] = proxy
-        cookies_browser = self.cookies_var.get().lower()
-        if cookies_browser not in ("none", "нет"):
-            opts['cookiesfrombrowser'] = (cookies_browser, )
+        cookies_val = self.cookies_var.get()
+        if cookies_val.startswith("Файл: ") or cookies_val.startswith("File: "):
+            opts['cookiefile'] = cookies_val.split(":", 1)[1].strip()
+        elif cookies_val.lower() not in ("none", "нет", "file...", "файл..."):
+            opts['cookiesfrombrowser'] = (cookies_val.lower(), )
         return opts
 
     def _try_download_simple(self, save_folder, proxy):
@@ -1388,9 +1418,11 @@ class YouTubeDownloaderApp(ctk.CTk):
         }
         if proxy:
             opts['proxy'] = proxy
-        cookies_browser = self.cookies_var.get().lower()
-        if cookies_browser not in ("none", "нет"):
-            opts['cookiesfrombrowser'] = (cookies_browser, )
+        cookies_val = self.cookies_var.get()
+        if cookies_val.startswith("Файл: ") or cookies_val.startswith("File: "):
+            opts['cookiefile'] = cookies_val.split(":", 1)[1].strip()
+        elif cookies_val.lower() not in ("none", "нет", "file...", "файл..."):
+            opts['cookiesfrombrowser'] = (cookies_val.lower(), )
         return opts
 
     def _build_opts_single(self, quality, save_folder, fallback=False):
@@ -1411,9 +1443,11 @@ class YouTubeDownloaderApp(ctk.CTk):
         }
 
 
-        cookies_browser = self.cookies_var.get().lower()
-        if cookies_browser not in ("none", "нет"):
-            opts['cookiesfrombrowser'] = (cookies_browser, )
+        cookies_val = self.cookies_var.get()
+        if cookies_val.startswith("Файл: ") or cookies_val.startswith("File: "):
+            opts['cookiefile'] = cookies_val.split(":", 1)[1].strip()
+        elif cookies_val.lower() not in ("none", "нет", "file...", "файл..."):
+            opts['cookiesfrombrowser'] = (cookies_val.lower(), )
 
         gpu_args = {
             "nvenc": ["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "hq"],
