@@ -1281,10 +1281,19 @@ class YouTubeDownloaderApp(ctk.CTk):
                         if "Cancelled by user" in str(e):
                             raise e
                         self.after(0, lambda: self._log("  🔄 Пробуем совместимый формат..."))
-                        ydl_opts = self._build_opts_single(quality, save_folder, fallback=True)
-                        ydl_opts['progress_hooks'] = [self._make_phook_single(1, 1)]
-                        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                            ydl.download([url])
+                        try:
+                            ydl_opts = self._build_opts_single(quality, save_folder, fallback=True)
+                            ydl_opts['progress_hooks'] = [self._make_phook_single(1, 1)]
+                            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                                ydl.download([url])
+                        except Exception as e2:
+                            if "Cancelled by user" in str(e2):
+                                raise e2
+                            self.after(0, lambda: self._log("  ⚠️ Формат не найден. Пробуем скачать любой доступный вариант..."))
+                            ydl_opts = self._try_download_simple(save_folder, self.proxy_var.get().strip())
+                            ydl_opts['progress_hooks'] = [self._make_phook_single(1, 1)]
+                            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                                ydl.download([url])
 
                 time.sleep(1)
                 new_file = self._find_new_file(save_folder, files_before, exts_pl)
@@ -1396,6 +1405,10 @@ class YouTubeDownloaderApp(ctk.CTk):
             'format': 'best', 'merge_output_format': 'mp4',
             'retries': 10, 'fragment_retries': 10, 'socket_timeout': 30,
             'windowsfilenames': True,
+            'extractor_args': {'youtube': {'player_client': ['web', 'android', 'ios']}},
+            'http_headers': {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            },
         }
         if proxy:
             opts['proxy'] = proxy
@@ -1415,6 +1428,10 @@ class YouTubeDownloaderApp(ctk.CTk):
             'format': 'best',
             'retries': 10, 'fragment_retries': 10, 'socket_timeout': 30,
             'windowsfilenames': True,
+            'extractor_args': {'youtube': {'player_client': ['web', 'android', 'ios']}},
+            'http_headers': {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            },
         }
         if proxy:
             opts['proxy'] = proxy
@@ -1440,6 +1457,10 @@ class YouTubeDownloaderApp(ctk.CTk):
             'fragment_retries': 10,
             'socket_timeout': 30,
             'windowsfilenames': True,
+            'extractor_args': {'youtube': {'player_client': ['web', 'android', 'ios']}},
+            'http_headers': {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            },
         }
 
 
