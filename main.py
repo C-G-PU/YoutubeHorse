@@ -10,6 +10,11 @@ try:
 except Exception:
     sys.exit(1)
 
+try:
+    import pywinstyles
+except ImportError:
+    pywinstyles = None
+
 from tkinter import filedialog, messagebox
 import tkinter as tk
 from PIL import Image, ImageTk
@@ -51,6 +56,8 @@ STR = {
         "gpu_keys": ["cpu", "nvenc", "amf", "qsv"],
         "cookies_label": "Куки:",
         "cookies_options": ["Файл...", "Нет", "chrome", "firefox", "edge", "opera", "operagx", "yandex", "vivaldi", "brave", "librewolf", "safari", "samsung"],
+        "method_label": "Метод:",
+        "method_options": ["Стандартный", "Альт 1 (MP4/M4A)", "Альт 2 (Универсал)", "Макс. совместимость"],
         "size_info": "📦 {size}", "total_size": "📦 Общий: {size}",
         "queue_title": "📋 Очередь ({count})",
         "status_waiting": "⏳ Ожидание",
@@ -89,6 +96,8 @@ STR = {
         "gpu_keys": ["cpu", "nvenc", "amf", "qsv"],
         "cookies_label": "Cookies:",
         "cookies_options": ["File...", "None", "chrome", "firefox", "edge", "opera", "operagx", "yandex", "vivaldi", "brave", "librewolf", "safari", "samsung"],
+        "method_label": "Method:",
+        "method_options": ["Standard", "Alt 1 (MP4/M4A)", "Alt 2 (Universal)", "Max Compatibility"],
         "size_info": "📦 {size}", "total_size": "📦 Total: {size}",
         "queue_title": "📋 Queue ({count})",
         "status_waiting": "⏳ Waiting",
@@ -116,39 +125,39 @@ QUALITY_OPTIONS = {
 
 
 # ══════════════════════════════════════════
-# ТЕМЫ
+# ТЕМЫ (С эффектом стекла)
 # ══════════════════════════════════════════
 THEMES = {
-    "Тёмная": {"bg": "#1a1d23", "bg_frame": "#22252b", "bg_card": "#2a2d34", "bg_input": "#1e2128",
+    "Тёмная": {"bg": "#111318", "bg_frame": "#1a1d24", "bg_card": "#21252d", "bg_input": "#14171c",
                "accent": "#3b8ed0", "accent_hov": "#4ca3e0", "green": "#2ea64f", "green_hov": "#3fb95a",
-               "text": "#e0e0e0", "text_dim": "#888888", "border": "#3a3d44",
-               "circle_bg": "#2a2d34", "circle_fill": "#3b8ed0", "bar_bg": "#2a2d34", "bar_fg": "#3b8ed0",
-               "q_bg_wait": "#2a2d34", "q_bg_dl": "#3b8ed0", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
-    "Светлая": {"bg": "#f0f0f0", "bg_frame": "#ffffff", "bg_card": "#e8e8e8", "bg_input": "#f5f5f5",
+               "text": "#ffffff", "text_dim": "#a0aab5", "border": "#2d323c",
+               "circle_bg": "#21252d", "circle_fill": "#3b8ed0", "bar_bg": "#21252d", "bar_fg": "#3b8ed0",
+               "q_bg_wait": "#21252d", "q_bg_dl": "#3b8ed0", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
+    "Светлая": {"bg": "#e6eaf0", "bg_frame": "#ffffff", "bg_card": "#f0f3f7", "bg_input": "#ffffff",
                 "accent": "#3b8ed0", "accent_hov": "#2e7dbd", "green": "#2ea64f", "green_hov": "#289444",
-                "text": "#1a1a1a", "text_dim": "#777777", "border": "#d0d0d0",
-                "circle_bg": "#d0d0d0", "circle_fill": "#3b8ed0", "bar_bg": "#d0d0d0", "bar_fg": "#3b8ed0",
-                "q_bg_wait": "#e8e8e8", "q_bg_dl": "#3b8ed0", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
-    "Фиолетовая": {"bg": "#1a1028", "bg_frame": "#221535", "bg_card": "#2d1b45", "bg_input": "#231438",
+                "text": "#111827", "text_dim": "#6b7280", "border": "#d1d5db",
+                "circle_bg": "#e5e7eb", "circle_fill": "#3b8ed0", "bar_bg": "#e5e7eb", "bar_fg": "#3b8ed0",
+                "q_bg_wait": "#f0f3f7", "q_bg_dl": "#3b8ed0", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
+    "Фиолетовая": {"bg": "#130b1c", "bg_frame": "#1c1129", "bg_card": "#261738", "bg_input": "#150c20",
                    "accent": "#a855f7", "accent_hov": "#9333ea", "green": "#a855f7", "green_hov": "#9333ea",
-                   "text": "#e8dff5", "text_dim": "#9988bb", "border": "#3d2b55",
-                   "circle_bg": "#2d1b45", "circle_fill": "#a855f7", "bar_bg": "#2d1b45", "bar_fg": "#a855f7",
-                   "q_bg_wait": "#2d1b45", "q_bg_dl": "#a855f7", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
-    "Розовая": {"bg": "#2a1520", "bg_frame": "#351a28", "bg_card": "#402030", "bg_input": "#351a28",
+                   "text": "#ffffff", "text_dim": "#b3a6c9", "border": "#3a2754",
+                   "circle_bg": "#261738", "circle_fill": "#a855f7", "bar_bg": "#261738", "bar_fg": "#a855f7",
+                   "q_bg_wait": "#261738", "q_bg_dl": "#a855f7", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
+    "Розовая": {"bg": "#1c0d15", "bg_frame": "#26121c", "bg_card": "#331826", "bg_input": "#1a0b12",
                 "accent": "#ec4899", "accent_hov": "#db2777", "green": "#ec4899", "green_hov": "#db2777",
-                "text": "#fce7f3", "text_dim": "#c084a4", "border": "#503040",
-                "circle_bg": "#402030", "circle_fill": "#ec4899", "bar_bg": "#402030", "bar_fg": "#ec4899",
-                "q_bg_wait": "#402030", "q_bg_dl": "#ec4899", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
-    "Зелёная": {"bg": "#0f1a0f", "bg_frame": "#152015", "bg_card": "#1b2b1b", "bg_input": "#152015",
+                "text": "#ffffff", "text_dim": "#cc9db3", "border": "#472134",
+                "circle_bg": "#331826", "circle_fill": "#ec4899", "bar_bg": "#331826", "bar_fg": "#ec4899",
+                "q_bg_wait": "#331826", "q_bg_dl": "#ec4899", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
+    "Зелёная": {"bg": "#0a120a", "bg_frame": "#101c10", "bg_card": "#162616", "bg_input": "#0c150c",
                 "accent": "#22c55e", "accent_hov": "#16a34a", "green": "#22c55e", "green_hov": "#16a34a",
-                "text": "#e0f5e0", "text_dim": "#77aa77", "border": "#2b3b2b",
-                "circle_bg": "#1b2b1b", "circle_fill": "#22c55e", "bar_bg": "#1b2b1b", "bar_fg": "#22c55e",
-                "q_bg_wait": "#1b2b1b", "q_bg_dl": "#22c55e", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
-    "Красная": {"bg": "#1a0f0f", "bg_frame": "#251515", "bg_card": "#301b1b", "bg_input": "#251515",
+                "text": "#ffffff", "text_dim": "#8ebf8e", "border": "#213821",
+                "circle_bg": "#162616", "circle_fill": "#22c55e", "bar_bg": "#162616", "bar_fg": "#22c55e",
+                "q_bg_wait": "#162616", "q_bg_dl": "#22c55e", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
+    "Красная": {"bg": "#170c0c", "bg_frame": "#241313", "bg_card": "#301a1a", "bg_input": "#1a0d0d",
                 "accent": "#ef4444", "accent_hov": "#dc2626", "green": "#ef4444", "green_hov": "#dc2626",
-                "text": "#f5e0e0", "text_dim": "#aa7777", "border": "#3b2b2b",
-                "circle_bg": "#301b1b", "circle_fill": "#ef4444", "bar_bg": "#301b1b", "bar_fg": "#ef4444",
-                "q_bg_wait": "#301b1b", "q_bg_dl": "#ef4444", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
+                "text": "#ffffff", "text_dim": "#c28e8e", "border": "#422323",
+                "circle_bg": "#301a1a", "circle_fill": "#ef4444", "bar_bg": "#301a1a", "bar_fg": "#ef4444",
+                "q_bg_wait": "#301a1a", "q_bg_dl": "#ef4444", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
 }
 
 
@@ -331,6 +340,7 @@ class YouTubeDownloaderApp(ctk.CTk):
         self.format_var.trace_add('write', _save)
         self.folder_var.trace_add('write', _save)
         self.quality_var.trace_add('write', _save)
+        self.method_var.trace_add('write', _save)
         self.gpu_var.trace_add('write', _save)
         self.cookies_var.trace_add('write', _save)
         self.proxy_var.trace_add('write', _save)
@@ -347,6 +357,7 @@ class YouTubeDownloaderApp(ctk.CTk):
                 "format": self.format_var.get(),
                 "folder": self.folder_var.get(),
                 "quality": self.quality_var.get(),
+                "method": self.method_var.get(),
                 "gpu": self.gpu_var.get(),
                 "cookies": self.cookies_var.get(),
                 "proxy": self.proxy_var.get()
@@ -379,6 +390,7 @@ class YouTubeDownloaderApp(ctk.CTk):
                 if "format" in settings: self.format_var.set(settings["format"])
                 if "folder" in settings and os.path.isdir(settings["folder"]): self.folder_var.set(settings["folder"])
                 if "quality" in settings: self.quality_var.set(settings["quality"])
+                if "method" in settings: self.method_var.set(settings["method"])
                 if "gpu" in settings: self.gpu_var.set(settings["gpu"])
                 if "cookies" in settings: self.cookies_var.set(settings["cookies"])
                 if "proxy" in settings: self.proxy_var.set(settings["proxy"])
@@ -408,6 +420,13 @@ class YouTubeDownloaderApp(ctk.CTk):
         y = (self.winfo_screenheight() - h) // 2
         self.geometry(f"{w}x{h}+{x}+{y}")
 
+        if pywinstyles and os.name == 'nt':
+            try:
+                pywinstyles.apply_style(self, "mica")
+                self.wm_attributes("-transparentcolor", self.cget("bg"))
+            except Exception:
+                pass
+
         base = self._resource_path("")
         ff = os.path.join(base, "ffmpeg.exe")
         if os.path.isfile(ff):
@@ -426,6 +445,7 @@ class YouTubeDownloaderApp(ctk.CTk):
         self.url_var = ctk.StringVar()
         self.folder_var = ctk.StringVar(value=os.path.join(os.path.expanduser("~"), "Downloads"))
         self.quality_var = ctk.StringVar(value="Best (max resolution)")
+        self.method_var = ctk.StringVar(value="Стандартный")
         self.format_var = ctk.StringVar(value="mp4")
         self.gpu_var = ctk.StringVar(value="Нет (CPU)")
         self.cookies_var = ctk.StringVar(value="Нет")
@@ -588,6 +608,13 @@ class YouTubeDownloaderApp(ctk.CTk):
                                        variable=self.cookies_var, state="readonly", width=120, height=28,
                                        font=ctk.CTkFont(size=10), command=self._on_cookies_change)
         self.cookies_cb.pack(side="left", padx=(0, 4))
+
+        ctk.CTkLabel(row2, text=S("method_label"), font=ctk.CTkFont(size=11),
+                     text_color=t["text_dim"]).pack(side="left", padx=(4, 3))
+        self.method_cb = self._styled_cb(row2, values=S("method_options"),
+                                       variable=self.method_var, state="readonly", width=125, height=28,
+                                       font=ctk.CTkFont(size=10))
+        self.method_cb.pack(side="left", padx=(0, 4))
 
         ctk.CTkLabel(row2, text=S("proxy_label"), font=ctk.CTkFont(size=11),
                      text_color=t["text_dim"]).pack(side="left", padx=(0, 3))
@@ -801,6 +828,8 @@ class YouTubeDownloaderApp(ctk.CTk):
             self.cookies_cb.set(self.cookies_var.get())
         if hasattr(self, 'qual_cb'):
             self.qual_cb.set(self.quality_var.get())
+        if hasattr(self, 'method_cb'):
+            self.method_cb.set(self.method_var.get())
 
     def _switch_theme(self, name):
         self._theme_name = name
@@ -827,6 +856,8 @@ class YouTubeDownloaderApp(ctk.CTk):
             self.cookies_cb.set(self.cookies_var.get())
         if hasattr(self, 'qual_cb'):
             self.qual_cb.set(self.quality_var.get())
+        if hasattr(self, 'method_cb'):
+            self.method_cb.set(self.method_var.get())
 
     def _do_paste(self):
         try:
@@ -1256,13 +1287,19 @@ class YouTubeDownloaderApp(ctk.CTk):
                 except Exception:
                     pass
 
-                ydl_opts = self._build_opts_single(quality, save_folder, fallback=False)
-                ydl_opts['progress_hooks'] = [self._make_phook_single(1, 1)]
+                sel_method = self.method_var.get()
+                method_order = [sel_method]
+                methods_all = S("method_options")
+                for m in methods_all:
+                    if m != sel_method:
+                        method_order.append(m)
 
                 self.after(0, lambda: self._log("=" * 50))
                 self.after(0, lambda: self._log(S("dl_process")))
 
                 if getattr(self, '_force_running', False):
+                    ydl_opts = self._build_opts_single(quality, save_folder, fallback=False, method=sel_method)
+                    ydl_opts['progress_hooks'] = [self._make_phook_single(1, 1)]
                     while not self._cancel_download:
                         try:
                             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -1274,26 +1311,51 @@ class YouTubeDownloaderApp(ctk.CTk):
                             self.after(0, lambda e=e: self._log(f"  ⚠️ {str(e)[:150]}"))
                             time.sleep(1)
                 else:
-                    try:
-                        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                            ydl.download([url])
-                    except Exception as e:
-                        if "Cancelled by user" in str(e):
-                            raise e
-                        self.after(0, lambda: self._log("  🔄 Пробуем совместимый формат..."))
+                    downloaded_single = False
+                    # Loop over all available methods, starting with the selected one
+                    for attempt_method in method_order:
+                        if self._cancel_download or downloaded_single:
+                            break
+                        self.after(0, lambda m=attempt_method: self._log(f"  🔄 Метод: {m}"))
+
                         try:
-                            ydl_opts = self._build_opts_single(quality, save_folder, fallback=True)
+                            ydl_opts = self._build_opts_single(quality, save_folder, fallback=False, method=attempt_method)
                             ydl_opts['progress_hooks'] = [self._make_phook_single(1, 1)]
                             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                                ydl.download([url])
-                        except Exception as e2:
-                            if "Cancelled by user" in str(e2):
-                                raise e2
-                            self.after(0, lambda: self._log("  ⚠️ Формат не найден. Пробуем скачать любой доступный вариант..."))
+                                result = ydl.download([url])
+                                if result == 0:
+                                    downloaded_single = True
+                                    break
+                        except Exception as e:
+                            if "Cancelled by user" in str(e):
+                                raise e
+                            self.after(0, lambda err=str(e)[:100]: self._log(f"  ⚠️ Ошибка: {err}"))
+
+                            # Standard method has an extra internal fallback we try before moving to next method
+                            if attempt_method in ("Стандартный", "Standard"):
+                                self.after(0, lambda: self._log("  🔄 Пробуем резервный совместимый формат (Стандартный)..."))
+                                try:
+                                    ydl_opts = self._build_opts_single(quality, save_folder, fallback=True, method=attempt_method)
+                                    ydl_opts['progress_hooks'] = [self._make_phook_single(1, 1)]
+                                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                                        if ydl.download([url]) == 0:
+                                            downloaded_single = True
+                                            break
+                                except Exception as e2:
+                                    if "Cancelled by user" in str(e2):
+                                        raise e2
+                                    self.after(0, lambda err2=str(e2)[:100]: self._log(f"  ⚠️ Ошибка (резервный): {err2}"))
+
+                    if not downloaded_single and not self._cancel_download:
+                        self.after(0, lambda: self._log("  ⚠️ Все методы исчерпаны. Пробуем абсолютный универсальный вариант..."))
+                        try:
                             ydl_opts = self._try_download_simple(save_folder, self.proxy_var.get().strip())
                             ydl_opts['progress_hooks'] = [self._make_phook_single(1, 1)]
                             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                                 ydl.download([url])
+                        except Exception as e_final:
+                            if "Cancelled by user" in str(e_final):
+                                raise e_final
 
                 time.sleep(1)
                 new_file = self._find_new_file(save_folder, files_before, exts_pl)
@@ -1442,7 +1504,7 @@ class YouTubeDownloaderApp(ctk.CTk):
             opts['cookiesfrombrowser'] = (cookies_val.lower(), )
         return opts
 
-    def _build_opts_single(self, quality, save_folder, fallback=False):
+    def _build_opts_single(self, quality, save_folder, fallback=False, method="Standard"):
         """Опции для скачивания одного видео."""
         ff = self.format_var.get().lower()
         gpu = self.gpu_var.get()
@@ -1476,6 +1538,20 @@ class YouTubeDownloaderApp(ctk.CTk):
             "qsv": ["-c:v", "h264_qsv", "-preset", "slow"],
         }
         gpu_arg_list = gpu_args.get(gpu) if gpu and gpu != "Нет (CPU)" else None
+
+        if method in ("Альт 1 (MP4/M4A)", "Alt 1 (MP4/M4A)"):
+            opts['format'] = 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best'
+            opts['merge_output_format'] = ff
+            return opts
+        elif method in ("Альт 2 (Универсал)", "Alt 2 (Universal)"):
+            opts['format'] = 'b/best'
+            opts['merge_output_format'] = ff
+            return opts
+        elif method in ("Макс. совместимость", "Max Compatibility"):
+            opts['format'] = 'best'
+            opts['ignoreerrors'] = True
+            opts['merge_output_format'] = ff
+            return opts
 
         if quality == "Audio only (mp3)":
             opts['format'] = 'bestaudio/best'
