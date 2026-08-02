@@ -70,6 +70,7 @@ STR = {
         "tcp_ok": "✅ TCP-соединение: OK",
         "tcp_fail": "❌ TCP-соединение блокируется",
         "zapret_hint": "💡 Запустите Zapret от Администратора",
+        "auth_hint": "💡 YouTube блокирует загрузку. Установите в браузере расширение 'Get cookies.txt LOCALLY', скачайте файл на странице с видео и выберите его в пункте 'Файл...'.",
     },
     "en": {
         "title": "🐴 YouTube FastHorse", "subtitle": "Download videos and playlists",
@@ -110,6 +111,7 @@ STR = {
         "tcp_ok": "✅ TCP connection: OK",
         "tcp_fail": "❌ TCP connection blocked",
         "zapret_hint": "💡 Run Zapret as Administrator",
+        "auth_hint": "💡 YouTube is blocking the download. Install 'Get cookies.txt LOCALLY' browser extension, download the cookies file on the video page, and select it via 'File...'.",
     },
 }
 
@@ -1243,6 +1245,9 @@ class YouTubeDownloaderApp(ctk.CTk):
                                     self.after(0, lambda e=err_msg: self._log(f"  ⚠️ {e}"))
                                 else:
                                     self.after(0, lambda e=err_msg: self._log(f"  ❌ {e}"))
+                                    err_str_lower = str(e).lower()
+                                    if "sign in" in err_str_lower or "403" in err_str_lower or "requested format is not available" in err_str_lower:
+                                        self.after(0, lambda: self._log(S("auth_hint")))
 
                         # Ждем завершения текущей загрузки перед переходом к следующему
                         download_complete_event.wait()
@@ -1364,6 +1369,9 @@ class YouTubeDownloaderApp(ctk.CTk):
                         except Exception as e_final:
                             if "Cancelled by user" in str(e_final):
                                 raise e_final
+                            err_str_lower = str(e_final).lower()
+                            if "sign in" in err_str_lower or "403" in err_str_lower or "requested format is not available" in err_str_lower:
+                                self.after(0, lambda: self._log(S("auth_hint")))
 
                 time.sleep(1)
                 new_file = self._find_new_file(save_folder, files_before, exts_pl)
