@@ -70,6 +70,7 @@ STR = {
         "tcp_ok": "✅ TCP-соединение: OK",
         "tcp_fail": "❌ TCP-соединение блокируется",
         "zapret_hint": "💡 Запустите Zapret от Администратора",
+        "auth_hint": "💡 YouTube блокирует загрузку. Установите в браузере расширение 'Get cookies.txt LOCALLY', скачайте файл на странице с видео и выберите его в пункте 'Файл...'.",
     },
     "en": {
         "title": "🐴 YouTube FastHorse", "subtitle": "Download videos and playlists",
@@ -110,6 +111,7 @@ STR = {
         "tcp_ok": "✅ TCP connection: OK",
         "tcp_fail": "❌ TCP connection blocked",
         "zapret_hint": "💡 Run Zapret as Administrator",
+        "auth_hint": "💡 YouTube is blocking the download. Install 'Get cookies.txt LOCALLY' browser extension, download the cookies file on the video page, and select it via 'File...'.",
     },
 }
 
@@ -1075,10 +1077,10 @@ class YouTubeDownloaderApp(ctk.CTk):
                     'skip_download': True, 'forceipv4': True, 'socket_timeout': 30,
                     'retries': 10, 'fragment_retries': 10, 'geo_bypass': True,
                     'windowsfilenames': True,
-                    'extractor_args': {'youtube': {'player_client': ['web', 'android', 'ios']}},
                     'http_headers': {
                         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
                     },
+                    'compat_opts': ['no-youtube-js'],
                 }
                 if proxy:
                     info_opts['proxy'] = proxy
@@ -1145,18 +1147,26 @@ class YouTubeDownloaderApp(ctk.CTk):
                         # Строим список попыток: 25 с заданным качеством + 4 дополнительных
                         attempts = []
                         
-                        # Попытки 1-25: заданное качество без fallback
+                        sel_method = self.method_var.get()
+                        method_order = [sel_method]
+                        for m in S("method_options"):
+                            if m != sel_method:
+                                method_order.append(m)
+
+                        # Попытки 1-25: заданное качество без fallback, основной метод
                         for i in range(max_retries_with_quality):
-                            attempts.append(lambda q=quality, sf=save_folder: self._try_download_one(q, sf, proxy, False))
+                            attempts.append(lambda q=quality, sf=save_folder, m=sel_method: self._try_download_one(q, sf, proxy, False, m))
                         
-                        # Попытка 26: с fallback
-                        attempts.append(lambda q=quality, sf=save_folder: self._try_download_one(q, sf, proxy, True))
+                        # Попытка 26: с fallback, основной метод
+                        attempts.append(lambda q=quality, sf=save_folder, m=sel_method: self._try_download_one(q, sf, proxy, True, m))
+
+                        # Затем перебираем остальные методы (по 1 разу)
+                        for m in method_order[1:]:
+                            attempts.append(lambda q=quality, sf=save_folder, meth=m: self._try_download_one(q, sf, proxy, False, meth))
+                            attempts.append(lambda q=quality, sf=save_folder, meth=m: self._try_download_one(q, sf, proxy, True, meth))
                         
                         # Попытка 27: best формат
                         attempts.append(lambda sf=save_folder: self._try_download_best(sf, proxy))
-                        
-                        # Попытка 28: заданное качество с fallback (повторная попытка)
-                        attempts.append(lambda q=quality, sf=save_folder: self._try_download_one(q, sf, proxy, True))
                         
                         # Попытка 29: минимальные требования
                         attempts.append(lambda sf=save_folder: self._try_download_simple(sf, proxy))
@@ -1235,6 +1245,9 @@ class YouTubeDownloaderApp(ctk.CTk):
                                     self.after(0, lambda e=err_msg: self._log(f"  ⚠️ {e}"))
                                 else:
                                     self.after(0, lambda e=err_msg: self._log(f"  ❌ {e}"))
+                                    err_str_lower = str(e).lower()
+                                    if "sign in" in err_str_lower or "403" in err_str_lower or "requested format is not available" in err_str_lower:
+                                        self.after(0, lambda: self._log(S("auth_hint")))
 
                         # Ждем завершения текущей загрузки перед переходом к следующему
                         download_complete_event.wait()
@@ -1356,6 +1369,9 @@ class YouTubeDownloaderApp(ctk.CTk):
                         except Exception as e_final:
                             if "Cancelled by user" in str(e_final):
                                 raise e_final
+                            err_str_lower = str(e_final).lower()
+                            if "sign in" in err_str_lower or "403" in err_str_lower or "requested format is not available" in err_str_lower:
+                                self.after(0, lambda: self._log(S("auth_hint")))
 
                 time.sleep(1)
                 new_file = self._find_new_file(save_folder, files_before, exts_pl)
@@ -1447,9 +1463,9 @@ class YouTubeDownloaderApp(ctk.CTk):
         except Exception:
             pass
 
-    def _try_download_one(self, quality, save_folder, proxy, fallback):
+    def _try_download_one(self, quality, save_folder, proxy, fallback, method="Standard"):
         """Создаёт опции для одной попытки скачивания."""
-        opts = self._build_opts_single(quality, save_folder, fallback)
+        opts = self._build_opts_single(quality, save_folder, fallback, method=method)
         if proxy:
             opts['proxy'] = proxy
         cookies_val = self.cookies_var.get()
@@ -1467,10 +1483,10 @@ class YouTubeDownloaderApp(ctk.CTk):
             'format': 'best', 'merge_output_format': 'mp4',
             'retries': 10, 'fragment_retries': 10, 'socket_timeout': 30,
             'windowsfilenames': True,
-            'extractor_args': {'youtube': {'player_client': ['web', 'android', 'ios']}},
             'http_headers': {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
             },
+            'compat_opts': ['no-youtube-js'],
         }
         if proxy:
             opts['proxy'] = proxy
@@ -1490,10 +1506,10 @@ class YouTubeDownloaderApp(ctk.CTk):
             'format': 'best',
             'retries': 10, 'fragment_retries': 10, 'socket_timeout': 30,
             'windowsfilenames': True,
-            'extractor_args': {'youtube': {'player_client': ['web', 'android', 'ios']}},
             'http_headers': {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
             },
+            'compat_opts': ['no-youtube-js'],
         }
         if proxy:
             opts['proxy'] = proxy
@@ -1519,10 +1535,10 @@ class YouTubeDownloaderApp(ctk.CTk):
             'fragment_retries': 10,
             'socket_timeout': 30,
             'windowsfilenames': True,
-            'extractor_args': {'youtube': {'player_client': ['web', 'android', 'ios']}},
             'http_headers': {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
             },
+            'compat_opts': ['no-youtube-js'],
         }
 
 
