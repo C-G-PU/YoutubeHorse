@@ -10,6 +10,8 @@ try:
 except Exception:
     sys.exit(1)
 
+from auth_browser import start_youtube_auth, get_cookies_path
+
 try:
     import pywinstyles
 except ImportError:
@@ -55,7 +57,7 @@ STR = {
         "gpu_options": ["Нет (CPU)", "NVIDIA (NVENC)", "AMD (AMF)", "Intel (QSV)"],
         "gpu_keys": ["cpu", "nvenc", "amf", "qsv"],
         "cookies_label": "Куки:",
-        "cookies_options": ["Файл...", "Нет", "chrome", "firefox", "edge", "opera", "operagx", "yandex", "vivaldi", "brave", "librewolf", "safari", "samsung"],
+        "cookies_options": ["Свой аккаунт", "Файл...", "Нет", "chrome", "firefox", "edge", "opera", "operagx", "yandex", "vivaldi", "brave", "librewolf", "safari", "samsung"],
         "method_label": "Метод:",
         "method_options": ["Стандартный", "Альт 1 (MP4/M4A)", "Альт 2 (Универсал)", "Макс. совместимость"],
         "size_info": "📦 {size}", "total_size": "📦 Общий: {size}",
@@ -96,7 +98,7 @@ STR = {
         "gpu_options": ["None (CPU)", "NVIDIA (NVENC)", "AMD (AMF)", "Intel (QSV)"],
         "gpu_keys": ["cpu", "nvenc", "amf", "qsv"],
         "cookies_label": "Cookies:",
-        "cookies_options": ["File...", "None", "chrome", "firefox", "edge", "opera", "operagx", "yandex", "vivaldi", "brave", "librewolf", "safari", "samsung"],
+        "cookies_options": ["My account", "File...", "None", "chrome", "firefox", "edge", "opera", "operagx", "yandex", "vivaldi", "brave", "librewolf", "safari", "samsung"],
         "method_label": "Method:",
         "method_options": ["Standard", "Alt 1 (MP4/M4A)", "Alt 2 (Universal)", "Max Compatibility"],
         "size_info": "📦 {size}", "total_size": "📦 Total: {size}",
@@ -140,26 +142,26 @@ THEMES = {
                 "text": "#111827", "text_dim": "#6b7280", "border": "#d1d5db",
                 "circle_bg": "#e5e7eb", "circle_fill": "#3b8ed0", "bar_bg": "#e5e7eb", "bar_fg": "#3b8ed0",
                 "q_bg_wait": "#f0f3f7", "q_bg_dl": "#3b8ed0", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
-    "Фиолетовая": {"bg": "#130b1c", "bg_frame": "#1c1129", "bg_card": "#261738", "bg_input": "#150c20",
-                   "accent": "#a855f7", "accent_hov": "#9333ea", "green": "#a855f7", "green_hov": "#9333ea",
-                   "text": "#ffffff", "text_dim": "#b3a6c9", "border": "#3a2754",
-                   "circle_bg": "#261738", "circle_fill": "#a855f7", "bar_bg": "#261738", "bar_fg": "#a855f7",
-                   "q_bg_wait": "#261738", "q_bg_dl": "#a855f7", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
-    "Розовая": {"bg": "#1c0d15", "bg_frame": "#26121c", "bg_card": "#331826", "bg_input": "#1a0b12",
-                "accent": "#ec4899", "accent_hov": "#db2777", "green": "#ec4899", "green_hov": "#db2777",
-                "text": "#ffffff", "text_dim": "#cc9db3", "border": "#472134",
-                "circle_bg": "#331826", "circle_fill": "#ec4899", "bar_bg": "#331826", "bar_fg": "#ec4899",
-                "q_bg_wait": "#331826", "q_bg_dl": "#ec4899", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
-    "Зелёная": {"bg": "#0a120a", "bg_frame": "#101c10", "bg_card": "#162616", "bg_input": "#0c150c",
-                "accent": "#22c55e", "accent_hov": "#16a34a", "green": "#22c55e", "green_hov": "#16a34a",
-                "text": "#ffffff", "text_dim": "#8ebf8e", "border": "#213821",
-                "circle_bg": "#162616", "circle_fill": "#22c55e", "bar_bg": "#162616", "bar_fg": "#22c55e",
-                "q_bg_wait": "#162616", "q_bg_dl": "#22c55e", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
-    "Красная": {"bg": "#170c0c", "bg_frame": "#241313", "bg_card": "#301a1a", "bg_input": "#1a0d0d",
-                "accent": "#ef4444", "accent_hov": "#dc2626", "green": "#ef4444", "green_hov": "#dc2626",
-                "text": "#ffffff", "text_dim": "#c28e8e", "border": "#422323",
-                "circle_bg": "#301a1a", "circle_fill": "#ef4444", "bar_bg": "#301a1a", "bar_fg": "#ef4444",
-                "q_bg_wait": "#301a1a", "q_bg_dl": "#ef4444", "q_bg_done": "#2ea64f", "q_bg_err": "#dc2626"},
+    "Cyberpunk": {"bg": "#09090b", "bg_frame": "#18181b", "bg_card": "#1f1f2e", "bg_input": "#111116",
+                   "accent": "#facc15", "accent_hov": "#eab308", "green": "#22c55e", "green_hov": "#16a34a",
+                   "text": "#ffffff", "text_dim": "#a1a1aa", "border": "#3f3f46",
+                   "circle_bg": "#1f1f2e", "circle_fill": "#facc15", "bar_bg": "#1f1f2e", "bar_fg": "#facc15",
+                   "q_bg_wait": "#1f1f2e", "q_bg_dl": "#facc15", "q_bg_done": "#22c55e", "q_bg_err": "#ef4444"},
+    "Neon": {"bg": "#0f0518", "bg_frame": "#1a0b2e", "bg_card": "#2d1b4e", "bg_input": "#140727",
+                "accent": "#06b6d4", "accent_hov": "#0891b2", "green": "#d946ef", "green_hov": "#c026d3",
+                "text": "#ffffff", "text_dim": "#c4b5fd", "border": "#4c1d95",
+                "circle_bg": "#2d1b4e", "circle_fill": "#06b6d4", "bar_bg": "#2d1b4e", "bar_fg": "#06b6d4",
+                "q_bg_wait": "#2d1b4e", "q_bg_dl": "#06b6d4", "q_bg_done": "#d946ef", "q_bg_err": "#f43f5e"},
+    "Ocean": {"bg": "#081c15", "bg_frame": "#0f2e24", "bg_card": "#1b4332", "bg_input": "#0b241c",
+                "accent": "#2dd4bf", "accent_hov": "#14b8a6", "green": "#4ade80", "green_hov": "#22c55e",
+                "text": "#ffffff", "text_dim": "#99f6e4", "border": "#2d6a4f",
+                "circle_bg": "#1b4332", "circle_fill": "#2dd4bf", "bar_bg": "#1b4332", "bar_fg": "#2dd4bf",
+                "q_bg_wait": "#1b4332", "q_bg_dl": "#2dd4bf", "q_bg_done": "#4ade80", "q_bg_err": "#ef4444"},
+    "Dracula": {"bg": "#282a36", "bg_frame": "#313444", "bg_card": "#44475a", "bg_input": "#21222c",
+                "accent": "#bd93f9", "accent_hov": "#ff79c6", "green": "#50fa7b", "green_hov": "#5af78e",
+                "text": "#f8f8f2", "text_dim": "#6272a4", "border": "#6272a4",
+                "circle_bg": "#44475a", "circle_fill": "#bd93f9", "bar_bg": "#44475a", "bar_fg": "#bd93f9",
+                "q_bg_wait": "#44475a", "q_bg_dl": "#bd93f9", "q_bg_done": "#50fa7b", "q_bg_err": "#ff5555"},
 }
 
 
@@ -424,8 +426,17 @@ class YouTubeDownloaderApp(ctk.CTk):
 
         if pywinstyles and os.name == 'nt':
             try:
-                pywinstyles.apply_style(self, "mica")
-                self.wm_attributes("-transparentcolor", self.cget("bg"))
+                t = get_theme(self._theme_name)
+                is_dark = "bg" in t and (t["bg"].startswith("#1") or t["bg"].startswith("#2") or t["bg"].startswith("#0"))
+                style_name = "mica" if is_dark else "aero"
+                pywinstyles.apply_style(self, style_name)
+
+                # Применяем цвет заголовка и прозрачность
+                pywinstyles.change_header_color(self, color=t["bg"])
+                try:
+                    pywinstyles.change_color(self, self.cget("bg"))
+                except Exception:
+                    pass
             except Exception:
                 pass
 
@@ -566,7 +577,7 @@ class YouTubeDownloaderApp(ctk.CTk):
 
         ctk.CTkLabel(row1, text=S("theme_label"), font=ctk.CTkFont(size=12),
                      text_color=t["text_dim"]).pack(side="left", padx=(10, 4))
-        self.theme_cb = self._styled_cb(row1, values=["Тёмная", "Светлая", "Фиолетовая", "Розовая", "Зелёная", "Красная"],
+        self.theme_cb = self._styled_cb(row1, values=["Тёмная", "Светлая", "Cyberpunk", "Neon", "Ocean", "Dracula"],
                                         variable=self.theme_var, state="readonly", width=115, height=28,
                                         font=ctk.CTkFont(size=11), command=self._on_theme_change)
         self.theme_cb.pack(side="left", padx=(0, 6))
@@ -610,6 +621,13 @@ class YouTubeDownloaderApp(ctk.CTk):
                                        variable=self.cookies_var, state="readonly", width=120, height=28,
                                        font=ctk.CTkFont(size=10), command=self._on_cookies_change)
         self.cookies_cb.pack(side="left", padx=(0, 4))
+
+        self.auth_btn = ctk.CTkButton(row2, text="Войти" if LANG["code"] == "ru" else "Log in",
+                                       command=self._start_browser_auth,
+                                       width=60, height=28, font=ctk.CTkFont(size=10, weight="bold"),
+                                       fg_color="#dc2626", hover_color="#b91c1c",
+                                       text_color="#fff", corner_radius=6)
+        self.auth_btn.pack(side="left", padx=(0, 4))
 
         ctk.CTkLabel(row2, text=S("method_label"), font=ctk.CTkFont(size=11),
                      text_color=t["text_dim"]).pack(side="left", padx=(4, 3))
@@ -791,6 +809,34 @@ class YouTubeDownloaderApp(ctk.CTk):
                 self.cookies_var.set(new_val)
             else:
                 self.cookies_var.set("Нет" if LANG["code"] == "ru" else "None")
+
+    def _start_browser_auth(self):
+        """Запускает Playwright для авторизации в отдельном потоке"""
+        self.auth_btn.configure(state="disabled", text="⏳...")
+        self._log("Запуск браузера для входа в YouTube. Пожалуйста, авторизуйтесь (и пройдите капчу при необходимости)...")
+        self._log("Окно закроется автоматически через 10 сек после успешного входа.")
+
+        def _auth_worker():
+            try:
+                success = start_youtube_auth()
+                if success:
+                    self.after(0, lambda: self._log("✅ Авторизация успешно выполнена!"))
+                    self.after(0, lambda: self._set_account_cookies())
+                else:
+                    self.after(0, lambda: self._log("⚠️ Браузер закрыт. Вход не выполнен."))
+            except Exception as e:
+                self.after(0, lambda e=e: self._log(f"❌ Ошибка авторизации: {e}"))
+            finally:
+                self.after(0, lambda: self.auth_btn.configure(state="normal", text="Войти" if LANG["code"] == "ru" else "Log in"))
+
+        threading.Thread(target=_auth_worker, daemon=True).start()
+
+    def _set_account_cookies(self):
+        acc_val = "Свой аккаунт" if LANG["code"] == "ru" else "My account"
+        self.cookies_var.set(acc_val)
+        if hasattr(self, 'cookies_cb'):
+            self.cookies_cb.set(acc_val)
+        self._save_settings()
 
     def _copy_log(self):
         self.log_text.configure(state="normal")
@@ -1087,6 +1133,8 @@ class YouTubeDownloaderApp(ctk.CTk):
                 cookies_val = self.cookies_var.get()
                 if cookies_val.startswith("Файл: ") or cookies_val.startswith("File: "):
                     info_opts['cookiefile'] = cookies_val.split(":", 1)[1].strip()
+                elif cookies_val in ("Свой аккаунт", "My account"):
+                    info_opts['cookiefile'] = get_cookies_path()
                 elif cookies_val.lower() not in ("none", "нет", "file...", "файл..."):
                     info_opts['cookiesfrombrowser'] = (cookies_val.lower(), )
 
@@ -1471,6 +1519,8 @@ class YouTubeDownloaderApp(ctk.CTk):
         cookies_val = self.cookies_var.get()
         if cookies_val.startswith("Файл: ") or cookies_val.startswith("File: "):
             opts['cookiefile'] = cookies_val.split(":", 1)[1].strip()
+        elif cookies_val in ("Свой аккаунт", "My account"):
+            opts['cookiefile'] = get_cookies_path()
         elif cookies_val.lower() not in ("none", "нет", "file...", "файл..."):
             opts['cookiesfrombrowser'] = (cookies_val.lower(), )
         return opts
@@ -1493,6 +1543,8 @@ class YouTubeDownloaderApp(ctk.CTk):
         cookies_val = self.cookies_var.get()
         if cookies_val.startswith("Файл: ") or cookies_val.startswith("File: "):
             opts['cookiefile'] = cookies_val.split(":", 1)[1].strip()
+        elif cookies_val in ("Свой аккаунт", "My account"):
+            opts['cookiefile'] = get_cookies_path()
         elif cookies_val.lower() not in ("none", "нет", "file...", "файл..."):
             opts['cookiesfrombrowser'] = (cookies_val.lower(), )
         return opts
@@ -1516,6 +1568,8 @@ class YouTubeDownloaderApp(ctk.CTk):
         cookies_val = self.cookies_var.get()
         if cookies_val.startswith("Файл: ") or cookies_val.startswith("File: "):
             opts['cookiefile'] = cookies_val.split(":", 1)[1].strip()
+        elif cookies_val in ("Свой аккаунт", "My account"):
+            opts['cookiefile'] = get_cookies_path()
         elif cookies_val.lower() not in ("none", "нет", "file...", "файл..."):
             opts['cookiesfrombrowser'] = (cookies_val.lower(), )
         return opts
@@ -1545,6 +1599,8 @@ class YouTubeDownloaderApp(ctk.CTk):
         cookies_val = self.cookies_var.get()
         if cookies_val.startswith("Файл: ") or cookies_val.startswith("File: "):
             opts['cookiefile'] = cookies_val.split(":", 1)[1].strip()
+        elif cookies_val in ("Свой аккаунт", "My account"):
+            opts['cookiefile'] = get_cookies_path()
         elif cookies_val.lower() not in ("none", "нет", "file...", "файл..."):
             opts['cookiesfrombrowser'] = (cookies_val.lower(), )
 
