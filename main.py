@@ -431,7 +431,6 @@ class YouTubeDownloaderApp(ctk.CTk):
         if pywinstyles and os.name == 'nt':
             try:
                 pywinstyles.apply_style(self, "mica")
-                self.wm_attributes("-transparentcolor", self.cget("bg"))
             except Exception:
                 pass
 
@@ -617,6 +616,13 @@ class YouTubeDownloaderApp(ctk.CTk):
                                        font=ctk.CTkFont(size=10), command=self._on_cookies_change)
         self.cookies_cb.pack(side="left", padx=(0, 4))
 
+        self.browser_login_btn = ctk.CTkButton(row2, text="🌐 Войти", command=self._open_webview_login,
+                                              width=70, height=28, font=ctk.CTkFont(size=10, weight="bold"),
+                                              fg_color=t.get("accent", "#3b8ed0"),
+                                              hover_color=t.get("accent_hov", "#4ca3e0"),
+                                              text_color="#fff", corner_radius=6)
+        self.browser_login_btn.pack(side="left", padx=(0, 4))
+
         ctk.CTkLabel(row2, text=S("method_label"), font=ctk.CTkFont(size=11),
                      text_color=t["text_dim"]).pack(side="left", padx=(4, 3))
         self.method_cb = self._styled_cb(row2, values=S("method_options"),
@@ -780,6 +786,47 @@ class YouTubeDownloaderApp(ctk.CTk):
         kwargs.setdefault("corner_radius", 6)
         return ctk.CTkComboBox(parent, **kwargs)
 
+    def _open_webview_login(self):
+        import subprocess
+
+        self.browser_login_btn.configure(state="disabled", text="Ожидание...")
+        self.update_idletasks()
+
+        cookie_file = os.path.join(os.path.expanduser("~"), "youtube_cookies.txt")
+
+        def run_proc():
+            try:
+                if getattr(sys, 'frozen', False):
+                    # If compiled with pyinstaller
+                    subprocess.run([sys.executable, "--webview-login", cookie_file], check=True)
+                else:
+                    main_script = os.path.abspath(sys.argv[0])
+                    subprocess.run([sys.executable, main_script, "--webview-login", cookie_file], check=True)
+
+                # Check if file was created and is valid
+                if os.path.exists(cookie_file) and os.path.getsize(cookie_file) > 0:
+                    prefix = "Файл: " if LANG["code"] == "ru" else "File: "
+                    new_val = f"{prefix}{cookie_file}"
+
+                    self.after(0, lambda v=new_val: self._update_cookie_file(v))
+                    self.after(0, lambda: self._log("✅ Куки успешно сохранены через встроенный браузер"))
+                else:
+                    self.after(0, lambda: self._log("⚠️ Куки не были сохранены (возможно, вы не вошли или закрыли окно)"))
+            except Exception as e:
+                self.after(0, lambda err=e: self._log(f"❌ Ошибка при запуске браузера: {err}"))
+            finally:
+                self.after(0, lambda: self.browser_login_btn.configure(state="normal", text="🌐 Войти"))
+
+        threading.Thread(target=run_proc, daemon=True).start()
+
+    def _update_cookie_file(self, new_val):
+        current_values = list(self.cookies_cb.cget("values"))
+        current_values = [v for v in current_values if not (v.startswith("Файл: ") or v.startswith("File: "))]
+        current_values.insert(1, new_val)
+        self.cookies_cb.configure(values=current_values)
+        self.cookies_var.set(new_val)
+        self._save_settings()
+
     def _on_cookies_change(self, value):
         if value in ("Файл...", "File..."):
             filetypes = (("Text files", "*.txt"), ("All files", "*.*"))
@@ -789,12 +836,7 @@ class YouTubeDownloaderApp(ctk.CTk):
                 new_val = f"{prefix}{file_path}"
 
                 # Update options to include the file
-                current_values = list(self.cookies_cb.cget("values"))
-                # Remove any existing file entry
-                current_values = [v for v in current_values if not (v.startswith("Файл: ") or v.startswith("File: "))]
-                current_values.insert(1, new_val)
-                self.cookies_cb.configure(values=current_values)
-                self.cookies_var.set(new_val)
+                self._update_cookie_file(new_val)
             else:
                 self.cookies_var.set("Нет" if LANG["code"] == "ru" else "None")
 
@@ -1700,6 +1742,15 @@ class YouTubeDownloaderApp(ctk.CTk):
 
 
 def main():
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "--webview-login":
+        from webview_login import run_login
+        if len(sys.argv) > 2:
+            run_login(sys.argv[2])
+        else:
+            run_login("youtube_cookies.txt")
+        return
+
     app = YouTubeDownloaderApp()
     app.mainloop()
 
