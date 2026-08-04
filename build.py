@@ -101,6 +101,7 @@ def install_deps():
         "yt-dlp",
         "Pillow",
         "pyinstaller",
+        "pywinstyles",
     ]
     cmd = [sys.executable, "-m", "pip", "install", "--upgrade", *deps]
     return run_cmd(cmd, "Установка pip зависимостей")
@@ -147,6 +148,7 @@ a = Analysis(
         'tkinter',
         'tkinter.filedialog',
         'tkinter.messagebox',
+        'pywinstyles',
         'yt_dlp',
         'yt_dlp.compat',
         'yt_dlp.compat._legacy',
