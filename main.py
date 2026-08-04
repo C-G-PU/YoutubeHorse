@@ -7,7 +7,13 @@ import urllib.request
 
 try:
     import customtkinter as ctk
-except Exception:
+except Exception as e:
+    import traceback
+    import tkinter as tk
+    from tkinter import messagebox
+    root = tk.Tk()
+    root.withdraw()
+    messagebox.showerror("Import Error", f"Failed to import customtkinter:\n{e}\n\nTraceback:\n{traceback.format_exc()}")
     sys.exit(1)
 
 try:
